@@ -10,6 +10,6 @@ loom {
 }
 
 dependencies {
-    modImplementation(libs.fabric.loader)
-    modApi(libs.architectury.api)
+    implementation(libs.fabric.loader)
+    api(libs.architectury.api)
 }

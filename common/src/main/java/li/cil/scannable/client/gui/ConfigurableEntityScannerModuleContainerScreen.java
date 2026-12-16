@@ -8,7 +8,7 @@ import li.cil.scannable.common.item.ConfigurableEntityScannerModuleItem;
 import li.cil.scannable.common.network.Network;
 import li.cil.scannable.common.network.message.SetConfiguredModuleItemAtMessage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -55,20 +55,20 @@ public class ConfigurableEntityScannerModuleContainerScreen extends AbstractConf
     }
 
     @Override
-    protected void renderConfiguredItem(final GuiGraphics graphics, final EntityType<?> entityType, final int x, final int y) {
-        renderEntity(graphics, x, y, entityType);
+    protected void extractConfiguredItem(final GuiGraphicsExtractor graphics, final EntityType<?> entityType, final int x, final int y) {
+        extractEntity(graphics, x, y, entityType);
     }
 
     @Override
     protected void configureItemAt(final ItemStack stack, final int slot, final ItemStack value) {
         if (value.getItem() instanceof SpawnEggItem) {
-            final EntityType<?> entityType = ((SpawnEggItem) value.getItem()).getType(value);
+            final EntityType<?> entityType = SpawnEggItem.getType(value);
             BuiltInRegistries.ENTITY_TYPE.getResourceKey(entityType).ifPresent(entityTypeResourceKey ->
                     Network.sendToServer(new SetConfiguredModuleItemAtMessage(menu.containerId, slot, entityTypeResourceKey.identifier())));
         }
     }
 
-    private void renderEntity(final GuiGraphics graphics, final int x, final int y, final EntityType<?> entityType) {
+    private void extractEntity(final GuiGraphicsExtractor graphics, final int x, final int y, final EntityType<?> entityType) {
         final Entity entity = getRenderEntity(entityType);
         if (entity == null) {
             return;
@@ -96,7 +96,7 @@ public class ConfigurableEntityScannerModuleContainerScreen extends AbstractConf
         final int screenX = leftPos + x;
         final int screenY = topPos + y;
 
-        graphics.submitEntityRenderState(renderState, scale, translation, rotation, cameraOrientation,
+        graphics.entity(renderState, scale, translation, rotation, cameraOrientation,
             screenX, screenY, screenX + 16, screenY + 16);
     }
 
@@ -120,6 +120,13 @@ public class ConfigurableEntityScannerModuleContainerScreen extends AbstractConf
 
     @Nullable
     private Entity getRenderEntity(final EntityType<?> entityType) {
-        return RENDER_ENTITIES.computeIfAbsent(entityType, t -> t.create(menu.getPlayer().level(), EntitySpawnReason.LOAD));
+        return RENDER_ENTITIES.computeIfAbsent(entityType, t -> {
+            final Entity entity = t.create(menu.getPlayer().level(), EntitySpawnReason.LOAD);
+            if (entity != null) {
+                // Like vanilla's spawner preview entity, never added to a level.
+                entity.setId(-1);
+            }
+            return entity;
+        });
     }
 }

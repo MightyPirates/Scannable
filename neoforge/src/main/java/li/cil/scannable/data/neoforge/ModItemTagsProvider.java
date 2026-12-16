@@ -19,16 +19,16 @@ public final class ModItemTagsProvider extends ItemTagsProvider {
     @Override
     protected void addTags(final HolderLookup.Provider provider) {
         tag(ItemTags.MODULES).add(
-            Items.BLANK_MODULE.get(),
-            Items.RANGE_MODULE.get(),
-            Items.ENTITY_MODULE.get(),
-            Items.FRIENDLY_ENTITY_MODULE.get(),
-            Items.HOSTILE_ENTITY_MODULE.get(),
-            Items.BLOCK_MODULE.get(),
-            Items.COMMON_ORES_MODULE.get(),
-            Items.RARE_ORES_MODULE.get(),
-            Items.FLUID_MODULE.get(),
-            Items.CHEST_MODULE.get()
+            Items.BLANK_MODULE.getKey(),
+            Items.RANGE_MODULE.getKey(),
+            Items.ENTITY_MODULE.getKey(),
+            Items.FRIENDLY_ENTITY_MODULE.getKey(),
+            Items.HOSTILE_ENTITY_MODULE.getKey(),
+            Items.BLOCK_MODULE.getKey(),
+            Items.COMMON_ORES_MODULE.getKey(),
+            Items.RARE_ORES_MODULE.getKey(),
+            Items.FLUID_MODULE.getKey(),
+            Items.CHEST_MODULE.getKey()
         );
     }
 }

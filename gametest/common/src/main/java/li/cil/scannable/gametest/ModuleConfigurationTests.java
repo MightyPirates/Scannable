@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -97,12 +98,12 @@ public final class ModuleConfigurationTests {
     public static void entityModuleRecordsInteractedEntity(final GameTestHelper helper) {
         final ItemStack module = new ItemStack(Items.ENTITY_MODULE.get());
 
-        interactWith(helper, module, EntityType.COW);
+        interactWith(helper, module, EntityTypes.COW);
 
         final List<EntityType<?>> types = ConfigurableEntityScannerModuleItem.getEntityTypes(module);
         assertEquals(helper, "configured entity count", 1, types.size());
         assertTrue(helper, "the interacted entity type should be configured, got " + types,
-            types.contains(EntityType.COW));
+            types.contains(EntityTypes.COW));
 
         helper.succeed();
     }
@@ -110,8 +111,8 @@ public final class ModuleConfigurationTests {
     public static void entityModuleIgnoresDuplicates(final GameTestHelper helper) {
         final ItemStack module = new ItemStack(Items.ENTITY_MODULE.get());
 
-        interactWith(helper, module, EntityType.COW);
-        interactWith(helper, module, EntityType.COW);
+        interactWith(helper, module, EntityTypes.COW);
+        interactWith(helper, module, EntityTypes.COW);
 
         assertEquals(helper, "configuring the same entity type twice should record it once",
             1, ConfigurableEntityScannerModuleItem.getEntityTypes(module).size());

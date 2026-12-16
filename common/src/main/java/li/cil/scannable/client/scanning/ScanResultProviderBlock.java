@@ -3,6 +3,7 @@
 package li.cil.scannable.client.scanning;
 
 import com.google.common.base.Strings;
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
@@ -19,15 +20,14 @@ import li.cil.scannable.api.API;
 import li.cil.scannable.api.prefab.AbstractScanResultProvider;
 import li.cil.scannable.api.scanning.BlockScannerModule;
 import li.cil.scannable.api.scanning.ScanResult;
-import li.cil.scannable.api.scanning.ScanResultRenderContext;
 import li.cil.scannable.api.scanning.ScannerModule;
 import li.cil.scannable.client.ClientConfig;
 import li.cil.scannable.client.shader.ScanPipelines;
 import li.cil.scannable.common.item.ScannerModuleItem;
 import li.cil.scannable.common.scanning.filter.IgnoredBlocks;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -50,6 +50,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
@@ -57,8 +58,6 @@ import org.lwjgl.system.MemoryStack;
 import javax.annotation.Nullable;
 import java.nio.ByteBuffer;
 import java.util.*;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -113,15 +112,15 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
 
             final BlockPos minBlockPos = BlockPos.containing(center).offset(-this.radius, -this.radius, -this.radius);
             final BlockPos maxBlockPos = BlockPos.containing(center).offset(this.radius, this.radius, this.radius);
-            final ChunkPos minChunkPos = new ChunkPos(minBlockPos);
-            final ChunkPos maxChunkPos = new ChunkPos(maxBlockPos);
+            final ChunkPos minChunkPos = ChunkPos.containing(minBlockPos);
+            final ChunkPos maxChunkPos = ChunkPos.containing(maxBlockPos);
 
             final int minChunkSectionIndex = Math.max(player.level().getSectionIndex(minBlockPos.getY()), 0);
             final int maxChunkSectionIndex = Math.min(player.level().getSectionIndex(maxBlockPos.getY()), player.level().getSectionsCount() - 1);
 
             for (int chunkSectionIndex = minChunkSectionIndex; chunkSectionIndex <= maxChunkSectionIndex; chunkSectionIndex++) {
-                for (int chunkZ = minChunkPos.z; chunkZ <= maxChunkPos.z; chunkZ++) {
-                    for (int chunkX = minChunkPos.x; chunkX <= maxChunkPos.x; chunkX++) {
+                for (int chunkZ = minChunkPos.z(); chunkZ <= maxChunkPos.z(); chunkZ++) {
+                    for (int chunkX = minChunkPos.x(); chunkX <= maxChunkPos.x(); chunkX++) {
                         final ChunkPos chunkPos = new ChunkPos(chunkX, chunkZ);
                         final int chunkY = player.level().getSectionYFromSectionIndex(chunkSectionIndex);
 
@@ -241,41 +240,20 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
     }
 
     @Override
-    public void render(final ScanResultRenderContext context, final MultiBufferSource bufferSource, final PoseStack poseStack, final Camera renderInfo, final float partialTicks, final List<ScanResult> results) {
-        switch (context) {
-            case WORLD -> renderBlocks(poseStack, results);
-            case GUI -> renderBlockIcons(bufferSource, poseStack, renderInfo, results);
-        }
-    }
-
-    @Override
-    public void reset() {
-        super.reset();
-        scanFilterLayers.clear();
-        currentChunkSection = chunkSectionsPerTick = 0;
-        pendingChunkSections.clear();
-        resultClusters.clear();
-        results.clear();
-    }
-
-    // --------------------------------------------------------------------- //
-
-    private void renderBlocks(final PoseStack poseStack, final List<ScanResult> results) {
-        final RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
+    public void renderLevel(final PoseStack poseStack, final CameraRenderState camera, final float partialTicks, final List<ScanResult> results) {
+        final RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         final GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(
             poseStack.last().pose(), new Vector4f(1, 1, 1, 1), new Vector3f(), new Matrix4f());
 
         final float time = (System.currentTimeMillis() - renderStartTime) / 1000.0f;
         final GpuBuffer timeUniform = updateTimeUniform(time);
 
-        final RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        final RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
 
         try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
             () -> "Scannable block scan results",
             target.getColorTextureView(),
-            OptionalInt.empty(),
-            target.useDepth ? target.getDepthTextureView() : null,
-            OptionalDouble.empty())) {
+            Optional.empty())) {
             renderPass.setPipeline(ScanPipelines.SCAN_RESULT);
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", transform);
@@ -283,38 +261,22 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
 
             for (final ScanResult result : results) {
                 final BlockScanResult blockResult = (BlockScanResult) result;
-                if (blockResult.vertexBuffer == null || blockResult.indexCount <= 0) {
+                if (blockResult.vertexBufferSlice == null || blockResult.indexCount <= 0) {
                     continue;
                 }
 
-                renderPass.setVertexBuffer(0, blockResult.vertexBuffer);
+                renderPass.setVertexBuffer(0, blockResult.vertexBufferSlice);
                 renderPass.setIndexBuffer(indices.getBuffer(blockResult.indexCount), indices.type());
-                renderPass.drawIndexed(0, 0, blockResult.indexCount, 1);
+                renderPass.drawIndexed(blockResult.indexCount, 1, 0, 0, 0);
             }
         }
     }
 
-    private GpuBuffer updateTimeUniform(final float time) {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            final ByteBuffer data = Std140Builder.onStack(stack, TIME_UNIFORM_SIZE).putVec4(time, 0, 0, 0).get();
-            if (timeUniformBuffer == null) {
-                timeUniformBuffer = RenderSystem.getDevice().createBuffer(
-                    () -> "Scannable scan result uniforms",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
-                    data);
-            } else {
-                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(timeUniformBuffer.slice(), data);
-            }
-            return timeUniformBuffer;
-        }
-    }
-
-    private void renderBlockIcons(final MultiBufferSource bufferSource, final PoseStack poseStack, final Camera renderInfo, final List<ScanResult> results) {
-        final Vec3 lookVec = new Vec3(renderInfo.forwardVector());
-        final Vec3 viewerEyes = renderInfo.position();
-        final float yaw = renderInfo.yRot();
-        final float pitch = renderInfo.xRot();
-        final boolean showDistance = renderInfo.entity().isShiftKeyDown();
+    @Override
+    public void extractHud(final GuiGraphicsExtractor graphics, final CameraRenderState camera, final Matrix4fc projection, final float partialTicks, final List<ScanResult> results) {
+        final Vec3 lookVec = new Vec3(camera.orientation.transform(new Vector3f(0, 0, -1)));
+        final Vec3 viewerEyes = camera.pos;
+        final boolean showDistance = Minecraft.getInstance().getCameraEntity().isShiftKeyDown();
 
         // Order results by distance to center of screen (deviation from look
         // vector) so that labels we're looking at are in front of others.
@@ -336,8 +298,35 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
             final Component label = block.getName();
             if (lookDirDot > 0.98f && !Strings.isNullOrEmpty(label.getString())) {
                 final float distance = showDistance ? (float) resultPos.subtract(viewerEyes).length() : 0f;
-                renderIconLabel(bufferSource, poseStack, yaw, pitch, lookVec, viewerEyes, distance, resultPos, API.ICON_INFO, label);
+                extractIconLabel(graphics, camera, projection, distance, resultPos, API.ICON_INFO, label);
             }
+        }
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        scanFilterLayers.clear();
+        currentChunkSection = chunkSectionsPerTick = 0;
+        pendingChunkSections.clear();
+        resultClusters.clear();
+        results.clear();
+    }
+
+    // --------------------------------------------------------------------- //
+
+    private GpuBuffer updateTimeUniform(final float time) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            final ByteBuffer data = Std140Builder.onStack(stack, TIME_UNIFORM_SIZE).putVec4(time, 0, 0, 0).get();
+            if (timeUniformBuffer == null) {
+                timeUniformBuffer = RenderSystem.getDevice().createBuffer(
+                    () -> "Scannable scan result uniforms",
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
+                    data);
+            } else {
+                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(timeUniformBuffer.slice(), data);
+            }
+            return timeUniformBuffer;
         }
     }
 
@@ -385,6 +374,7 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
         private final Set<BlockPos> blocks;
         private int color;
         @Nullable private GpuBuffer vertexBuffer;
+        @Nullable private GpuBufferSlice vertexBufferSlice;
         private int indexCount;
 
         BlockScanResult(final Block block, final BlockPos pos) {
@@ -428,18 +418,21 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
                 color = DEFAULT_COLOR;
             }
 
-            final BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            render(buffer, new PoseStack());
-            try (MeshData mesh = buffer.build()) {
-                if (mesh == null) {
-                    return;
-                }
+            try (ByteBufferBuilder bytes = new ByteBufferBuilder(blocks.size() * 6 * 4 * DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize())) {
+                final BufferBuilder buffer = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+                render(buffer, new PoseStack());
+                try (MeshData mesh = buffer.build()) {
+                    if (mesh == null) {
+                        return;
+                    }
 
-                indexCount = mesh.drawState().indexCount();
-                vertexBuffer = RenderSystem.getDevice().createBuffer(
-                    () -> "Scannable scan result geometry",
-                    GpuBuffer.USAGE_VERTEX,
-                    mesh.vertexBuffer());
+                    indexCount = mesh.drawState().indexCount();
+                    vertexBuffer = RenderSystem.getDevice().createBuffer(
+                        () -> "Scannable scan result geometry",
+                        GpuBuffer.USAGE_VERTEX,
+                        mesh.vertexBuffer());
+                    vertexBufferSlice = vertexBuffer.slice();
+                }
             }
         }
 
@@ -598,6 +591,7 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
             if (vertexBuffer != null) {
                 vertexBuffer.close();
                 vertexBuffer = null;
+                vertexBufferSlice = null;
                 indexCount = 0;
             }
         }

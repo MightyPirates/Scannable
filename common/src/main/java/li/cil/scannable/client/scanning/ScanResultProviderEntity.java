@@ -2,16 +2,15 @@
 
 package li.cil.scannable.client.scanning;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import li.cil.scannable.api.API;
 import li.cil.scannable.api.prefab.AbstractScanResultProvider;
 import li.cil.scannable.api.scanning.EntityScannerModule;
 import li.cil.scannable.api.scanning.ScanResult;
-import li.cil.scannable.api.scanning.ScanResultRenderContext;
 import li.cil.scannable.api.scanning.ScannerModule;
 import li.cil.scannable.common.item.ScannerModuleItem;
-import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -21,6 +20,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -98,18 +99,11 @@ public final class ScanResultProviderEntity extends AbstractScanResultProvider {
     }
 
     @Override
-    public void render(final ScanResultRenderContext context, final MultiBufferSource bufferSource, final PoseStack poseStack, final Camera renderInfo, final float partialTicks, final List<ScanResult> results) {
-        if (context != ScanResultRenderContext.GUI) {
-            return;
-        }
+    public void extractHud(final GuiGraphicsExtractor graphics, final CameraRenderState camera, final Matrix4fc projection, final float partialTicks, final List<ScanResult> results) {
+        final Vec3 lookVec = new Vec3(camera.orientation.transform(new Vector3f(0, 0, -1)));
+        final Vec3 viewerEyes = camera.pos;
 
-        final float yaw = renderInfo.yRot();
-        final float pitch = renderInfo.xRot();
-
-        final Vec3 lookVec = new Vec3(renderInfo.forwardVector());
-        final Vec3 viewerEyes = renderInfo.position();
-
-        final boolean showDistance = renderInfo.entity().isShiftKeyDown();
+        final boolean showDistance = Minecraft.getInstance().getCameraEntity().isShiftKeyDown();
 
         // Order results by distance to center of screen (deviation from look
         // vector) so that labels we're looking at are in front of others.
@@ -126,7 +120,7 @@ public final class ScanResultProviderEntity extends AbstractScanResultProvider {
             final Identifier icon = resultEntity.getIcon();
             final Vec3 resultPos = resultEntity.entity.getEyePosition(partialTicks);
             final float distance = showDistance ? (float) resultPos.subtract(viewerEyes).length() : 0f;
-            renderIconLabel(bufferSource, poseStack, yaw, pitch, lookVec, viewerEyes, distance, resultPos, icon, name);
+            extractIconLabel(graphics, camera, projection, distance, resultPos, icon, name);
         }
     }
 

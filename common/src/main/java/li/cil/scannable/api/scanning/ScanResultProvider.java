@@ -4,8 +4,8 @@ package li.cil.scannable.api.scanning;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import li.cil.scannable.api.API;
-import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4fc;
 
 import java.util.Collection;
 import java.util.Iterator;
@@ -74,8 +75,9 @@ public interface ScanResultProvider {
     void collectScanResults(final BlockGetter level, final Consumer<ScanResult> callback);
 
     /**
-     * Render the specified results.
+     * Render the specified results into the level.
      * <p>
+     * Called after the level has been rendered, with its projection still bound.
      * This is delegated as a batch call to the provider to allow optimized
      * rendering of large numbers of results. The provided results are
      * guaranteed to have been produced by this provider via its
@@ -84,14 +86,30 @@ public interface ScanResultProvider {
      * The specified list has been frustum culled using the results' bounds
      * provided from {@link ScanResult#getRenderBounds()}.
      *
-     * @param context      the current rendering context.
-     * @param bufferSource the buffer source to use for batched rendering.
-     * @param poseStack    the pose stack for rendering.
-     * @param renderInfo   the active render info.
+     * @param poseStack    the pose stack transforming world coordinates into view space.
+     * @param camera       the camera the level was rendered with.
      * @param partialTicks partial ticks of the currently rendered frame.
      * @param results      the results to render.
      */
-    void render(final ScanResultRenderContext context, final MultiBufferSource bufferSource, final PoseStack poseStack, final Camera renderInfo, final float partialTicks, final List<ScanResult> results);
+    default void renderLevel(final PoseStack poseStack, final CameraRenderState camera, final float partialTicks, final List<ScanResult> results) {
+    }
+
+    /**
+     * Extract HUD elements for the specified results, such as icons and labels.
+     * <p>
+     * Called while the HUD is extracted, before the crosshair and the other
+     * default HUD elements, so these are drawn behind them. Use the camera and
+     * projection to project world positions into GUI coordinates. The specified list is culled like the one passed to
+     * {@link #renderLevel(PoseStack, CameraRenderState, float, List)}.
+     *
+     * @param graphics     the graphics to extract HUD elements into.
+     * @param camera       the camera of the current frame.
+     * @param projection   the projection used for level rendering, including view bobbing.
+     * @param partialTicks partial ticks of the currently rendered frame.
+     * @param results      the results to extract HUD elements for.
+     */
+    default void extractHud(final GuiGraphicsExtractor graphics, final CameraRenderState camera, final Matrix4fc projection, final float partialTicks, final List<ScanResult> results) {
+    }
 
     /**
      * Called when a scan is complete or is canceled.

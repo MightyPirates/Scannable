@@ -4,7 +4,7 @@
 layout(std140) uniform ScanEffect {
     mat4 invViewMat;
     mat4 invProjMat;
-    vec4 cameraPos;
+    vec4 cameraPos; // w: 1 if clip space depth is in [0, 1], 0 if it is in [-1, 1].
     vec4 centerAndRadius;
 };
 
@@ -26,7 +26,7 @@ float scanlines() {
 }
 
 vec3 worldpos(float depth) {
-    float z = depth * 2.0 - 1.0;
+    float z = cameraPos.w > 0.5 ? depth : depth * 2.0 - 1.0;
     vec4 clipSpacePosition = vec4(texCoord0 * 2.0 - 1.0, z, 1.0);
     vec4 viewSpacePosition = invProjMat * clipSpacePosition;
     viewSpacePosition /= viewSpacePosition.w;
@@ -45,7 +45,8 @@ void main() {
     vec3 pos = worldpos(depth);
     float dist = distance(pos, center);
 
-    if (dist < radius && dist > radius - width && depth < 1) {
+    // Depth is reversed, the cleared depth (the sky) is 0.
+    if (dist < radius && dist > radius - width && depth > 0) {
         float diff = 1.0 - (radius - dist)/width;
         vec4 edge = mix(midColor, outerColor, pow(diff, sharpness));
         color = mix(innerColor, edge, diff) + scanlines()*scanlineColor;

@@ -2,22 +2,17 @@
 
 package li.cil.scannable.client;
 
-import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import li.cil.scannable.api.scanning.ScanResult;
 import li.cil.scannable.api.scanning.ScanResultProvider;
-import li.cil.scannable.api.scanning.ScanResultRenderContext;
 import li.cil.scannable.api.scanning.ScannerModule;
+import li.cil.scannable.client.renderer.LevelProjection;
 import li.cil.scannable.client.renderer.ScannerRenderer;
 import li.cil.scannable.common.config.ServerConfig;
 import li.cil.scannable.common.item.ScannerModuleItem;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
-import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -29,6 +24,7 @@ import org.joml.Matrix4f;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.function.BiConsumer;
 
 public final class ScanManager {
     // The number of ticks over which to compute scan results. Which is at the
@@ -46,7 +42,7 @@ public final class ScanManager {
     // --------------------------------------------------------------------- //
 
     private static float computeTargetRadius() {
-        return Minecraft.getInstance().gameRenderer.getRenderDistance();
+        return Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
     }
 
     public static int computeScanGrowthDuration() {
@@ -87,19 +83,11 @@ public final class ScanManager {
     private static final Map<ScanResultProvider, List<ScanResult>> renderingResults = new HashMap<>();
     // Temporary, re-used list to collect visible results each frame.
     private static final List<ScanResult> renderingList = new ArrayList<>();
-    // Backing buffer for the immediate buffer source used while rendering results.
-    private static final ByteBufferBuilder BYTE_BUFFER_BUILDER = new ByteBufferBuilder(1536);
-    // Holds the level projection so it can be re-bound while drawing as an overlay.
-    private static final PerspectiveProjectionMatrixBuffer PROJECTION_MATRIX_BUFFER =
-        new PerspectiveProjectionMatrixBuffer("scannable scan results");
 
     private static int scanningTicks = -1;
     private static long currentStart = -1;
     @Nullable private static Level lastScanLevel;
     @Nullable private static Vec3 lastScanCenter;
-
-    private static PoseStack worldViewModelStack = new PoseStack();
-    @Nullable private static Matrix4f worldProjectionMatrix;
 
     // --------------------------------------------------------------------- //
 
@@ -257,93 +245,53 @@ public final class ScanManager {
         }
     }
 
-    /**
-     * @param viewMatrix       the camera/view matrix. Note that as of MC 1.21 the
-     *                         {@link PoseStack} used during level rendering is identity;
-     *                         the camera transform lives in this matrix instead.
-     * @param projectionMatrix the projection matrix used for level rendering.
-     */
-    public static void setMatrices(final Matrix4f viewMatrix, final Matrix4f projectionMatrix) {
-        worldViewModelStack = new PoseStack();
-        worldViewModelStack.last().pose().set(viewMatrix);
-        worldProjectionMatrix = projectionMatrix;
-    }
-
-    public static void renderLevel(final float partialTick) {
+    public static void renderLevel(final CameraRenderState camera, final float partialTick) {
         synchronized (renderingResults) {
-            if (renderingResults.isEmpty() || worldProjectionMatrix == null) {
+            if (renderingResults.isEmpty()) {
                 return;
             }
 
-            RenderSystem.backupProjectionMatrix();
-            RenderSystem.setProjectionMatrix(PROJECTION_MATRIX_BUFFER.getBuffer(worldProjectionMatrix), ProjectionType.PERSPECTIVE);
-
-            try {
-                render(ScanResultRenderContext.WORLD, partialTick, worldViewModelStack, worldProjectionMatrix);
-            } finally {
-                RenderSystem.restoreProjectionMatrix();
-            }
+            final PoseStack poseStack = new PoseStack();
+            poseStack.last().pose().set(camera.viewRotationMatrix);
+            poseStack.translate(-camera.pos.x, -camera.pos.y, -camera.pos.z);
+            forEachVisible(camera, (provider, results) -> provider.renderLevel(poseStack, camera, partialTick, results));
         }
     }
 
-    public static void renderGui(final float partialTick) {
+    public static void extractHud(final GuiGraphicsExtractor graphics, final float partialTick) {
+        final CameraRenderState camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
         synchronized (renderingResults) {
-            if (renderingResults.isEmpty() || worldProjectionMatrix == null) {
+            if (renderingResults.isEmpty()) {
                 return;
             }
 
-            // Results are drawn as a game overlay, so restore the matrices that were
-            // used for level rendering.
-            RenderSystem.backupProjectionMatrix();
-            RenderSystem.setProjectionMatrix(PROJECTION_MATRIX_BUFFER.getBuffer(worldProjectionMatrix), ProjectionType.PERSPECTIVE);
-            RenderSystem.getModelViewStack().pushMatrix().identity();
-
-            try {
-                render(ScanResultRenderContext.GUI, partialTick, worldViewModelStack, worldProjectionMatrix);
-            } finally {
-                RenderSystem.getModelViewStack().popMatrix();
-                RenderSystem.restoreProjectionMatrix();
-            }
+            final Matrix4f projection = LevelProjection.compute(camera);
+            forEachVisible(camera, (provider, results) -> provider.extractHud(graphics, camera, projection, partialTick, results));
         }
     }
 
-    private static void render(final ScanResultRenderContext context, final float partialTicks, final PoseStack poseStack, final Matrix4f projectionMatrix) {
-        final Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-        final Vec3 pos = camera.position();
-
-        final Frustum frustum = new Frustum(poseStack.last().pose(), projectionMatrix);
-        frustum.prepare(pos.x(), pos.y(), pos.z());
-
-        poseStack.pushPose();
-        poseStack.translate(-pos.x, -pos.y, -pos.z);
-
+    private static void forEachVisible(final CameraRenderState camera, final BiConsumer<ScanResultProvider, List<ScanResult>> consumer) {
         // We render all results in batches, grouped by their provider.
         // This allows providers to do more optimized rendering, in e.g.
-        // setting up the render state once before rendering all visuals,
-        // or even set up display lists or VBOs.
-        final MultiBufferSource.BufferSource renderTypeBuffer = MultiBufferSource.immediate(BYTE_BUFFER_BUILDER);
+        // setting up the render state once before rendering all visuals.
         try {
             for (final Map.Entry<ScanResultProvider, List<ScanResult>> entry : renderingResults.entrySet()) {
                 // Quick and dirty frustum culling.
                 for (final ScanResult result : entry.getValue()) {
                     final AABB bounds = result.getRenderBounds();
-                    if (bounds == null || frustum.isVisible(bounds)) {
+                    if (bounds == null || camera.cullFrustum.isVisible(bounds)) {
                         renderingList.add(result);
                     }
                 }
 
                 if (!renderingList.isEmpty()) {
-                    entry.getKey().render(context, renderTypeBuffer, poseStack, camera, partialTicks, renderingList);
+                    consumer.accept(entry.getKey(), renderingList);
                     renderingList.clear();
                 }
             }
         } finally {
             renderingList.clear();
         }
-
-        renderTypeBuffer.endBatch();
-
-        poseStack.popPose();
     }
 
     // --------------------------------------------------------------------- //

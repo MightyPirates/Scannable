@@ -198,7 +198,7 @@ public final class ConfigurableBlockScannerModuleItem extends ScannerModuleItem 
 
         if (IgnoredBlocks.contains(state)) {
             if (!level.isClientSide()) {
-                player.displayClientMessage(Strings.MESSAGE_BLOCK_IGNORED, true);
+                player.sendOverlayMessage(Strings.MESSAGE_BLOCK_IGNORED);
             }
             player.getCooldowns().addCooldown(stack, 10);
             return InteractionResult.SUCCESS;
@@ -206,7 +206,7 @@ public final class ConfigurableBlockScannerModuleItem extends ScannerModuleItem 
 
         if (!addBlock(stack, state.getBlock())) {
             if (!level.isClientSide() && !ConfigurableBlockScannerModuleItem.isLocked(stack)) {
-                player.displayClientMessage(Strings.MESSAGE_NO_FREE_SLOTS, true);
+                player.sendOverlayMessage(Strings.MESSAGE_NO_FREE_SLOTS);
             }
         }
 

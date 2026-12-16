@@ -4,13 +4,13 @@ package li.cil.scannable.client.gui;
 
 import li.cil.scannable.api.API;
 import li.cil.scannable.common.container.ScannerContainerMenu;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -26,8 +26,7 @@ public class ScannerContainerScreen extends AbstractContainerScreen<ScannerConta
     // --------------------------------------------------------------------- //
 
     public ScannerContainerScreen(final ScannerContainerMenu container, final Inventory inventory, final Component title) {
-        super(container, inventory, title);
-        imageHeight = 159;
+        super(container, inventory, title, 176, 159);
         inventoryLabelX = 8;
         inventoryLabelY = 65;
     }
@@ -35,8 +34,8 @@ public class ScannerContainerScreen extends AbstractContainerScreen<ScannerConta
     // --------------------------------------------------------------------- //
 
     @Override
-    public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTicks) {
-        super.render(graphics, mouseX, mouseY, partialTicks);
+    public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float partialTicks) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
 
         if (isHovering(8, 23, font.width(SCANNER_MODULES_TEXT), font.lineHeight, mouseX, mouseY)) {
             graphics.setTooltipForNextFrame(font, SCANNER_MODULES_TOOLTIP, mouseX, mouseY);
@@ -44,33 +43,32 @@ public class ScannerContainerScreen extends AbstractContainerScreen<ScannerConta
         if (isHovering(8, 49, font.width(SCANNER_MODULES_INACTIVE_TEXT), font.lineHeight, mouseX, mouseY)) {
             graphics.setTooltipForNextFrame(font, SCANNER_MODULES_INACTIVE_TOOLTIP, mouseX, mouseY);
         }
-
-        renderTooltip(graphics, mouseX, mouseY);
     }
 
     @Override
-    protected void renderLabels(final GuiGraphics graphics, final int mouseX, final int mouseY) {
-        super.renderLabels(graphics, mouseX, mouseY);
+    protected void extractLabels(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
+        super.extractLabels(graphics, mouseX, mouseY);
 
-        graphics.drawString(font, SCANNER_MODULES_TEXT, 8, 23, 0x404040, false);
-        graphics.drawString(font, SCANNER_MODULES_INACTIVE_TEXT, 8, 49, 0x404040, false);
+        graphics.text(font, SCANNER_MODULES_TEXT, 8, 23, 0xFF404040, false);
+        graphics.text(font, SCANNER_MODULES_INACTIVE_TEXT, 8, 49, 0xFF404040, false);
     }
 
     @Override
-    protected void renderBg(final GuiGraphics graphics, final float partialTicks, final int mouseX, final int mouseY) {
+    public void extractBackground(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float partialTicks) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTicks);
         final int x = (width - imageWidth) / 2;
         final int y = (height - imageHeight) / 2;
         graphics.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND, x, y, 0, 0, imageWidth, imageHeight, 256, 256);
     }
 
     @Override
-    protected void slotClicked(@Nullable final Slot slot, final int slotId, final int mouseButton, final ClickType type) {
+    protected void slotClicked(@Nullable final Slot slot, final int slotId, final int mouseButton, final ContainerInput type) {
         if (slot != null) {
             final ItemStack scannerItemStack = menu.getPlayer().getItemInHand(menu.getHand());
             if (slot.getItem() == scannerItemStack) {
                 return;
             }
-            if (type == ClickType.SWAP && menu.getPlayer().getInventory().getItem(mouseButton) == scannerItemStack) {
+            if (type == ContainerInput.SWAP && menu.getPlayer().getInventory().getItem(mouseButton) == scannerItemStack) {
                 return;
             }
         }

@@ -93,7 +93,7 @@ public final class ScannerItem extends ModItem {
             final List<ItemStack> modules = new ArrayList<>();
             if (!collectModules(stack, modules)) {
                 if (!level.isClientSide()) {
-                    player.displayClientMessage(Strings.MESSAGE_NO_SCAN_MODULES, true);
+                    player.sendOverlayMessage(Strings.MESSAGE_NO_SCAN_MODULES);
                 }
                 player.getCooldowns().addCooldown(stack, 10);
                 return InteractionResult.FAIL;
@@ -101,7 +101,7 @@ public final class ScannerItem extends ModItem {
 
             if (!tryConsumeEnergy(player, stack, modules, true)) {
                 if (!level.isClientSide()) {
-                    player.displayClientMessage(Strings.MESSAGE_NOT_ENOUGH_ENERGY, true);
+                    player.sendOverlayMessage(Strings.MESSAGE_NOT_ENOUGH_ENERGY);
                 }
                 player.getCooldowns().addCooldown(stack, 10);
                 return InteractionResult.FAIL;

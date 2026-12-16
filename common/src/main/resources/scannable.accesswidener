@@ -1,20 +1,20 @@
-accessWidener  v2  named
-
-# Custom render types. NeoForge does this for us, Fabric do not.
-accessible  method  net/minecraft/client/renderer/rendertype/RenderType create (Ljava/lang/String;Lnet/minecraft/client/renderer/rendertype/RenderSetup;)Lnet/minecraft/client/renderer/rendertype/RenderType;
+accessWidener  v2  official
 
 # Screen registration.
 accessible  class  net/minecraft/client/gui/screens/MenuScreens$ScreenConstructor
 accessible  method  net/minecraft/client/gui/screens/MenuScreens register (Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;)V
 
 # The scanner progress ring is a triangle fan, which needs a custom
-# GuiElementRenderState; GuiGraphics keeps its render state package-private.
-accessible  field  net/minecraft/client/gui/GuiGraphics guiRenderState Lnet/minecraft/client/gui/render/state/GuiRenderState;
+# GuiElementRenderState; GuiGraphicsExtractor keeps its render state private.
+accessible  field  net/minecraft/client/gui/GuiGraphicsExtractor guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
 
-# Scan effect needs the exact projection used for level rendering.
-accessible  method  net/minecraft/client/renderer/GameRenderer getFov (Lnet/minecraft/client/Camera;FZ)F
-# Re-render the held item into the depth buffer so results don't draw over hands.
-accessible  method  net/minecraft/client/renderer/GameRenderer renderItemInHand (FZLorg/joml/Matrix4f;)V
+# Pipeline snippets used for the scan result and scanner progress pipelines.
+accessible  field  net/minecraft/client/renderer/RenderPipelines GLOBALS_SNIPPET Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;
+accessible  field  net/minecraft/client/renderer/RenderPipelines GUI_TEXTURED_SNIPPET Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;
+
+# HUD icons and the scan effect use the same bobbed projection as level rendering.
+accessible  method  net/minecraft/client/renderer/GameRenderer bobHurt (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V
+accessible  method  net/minecraft/client/renderer/GameRenderer bobView (Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V
 
 # Block scanning accesses chunk section palettes directly.
 accessible  method  net/minecraft/world/level/chunk/PalettedContainer get (I)Ljava/lang/Object;

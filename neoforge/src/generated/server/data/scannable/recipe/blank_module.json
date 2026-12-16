@@ -1,6 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "group": "blank_module",
   "key": {
     "c": "minecraft:clay_ball",
@@ -14,7 +13,6 @@
     "cnc"
   ],
   "result": {
-    "count": 1,
     "id": "scannable:blank_module"
   }
 }

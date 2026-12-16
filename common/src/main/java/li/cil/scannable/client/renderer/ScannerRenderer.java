@@ -14,13 +14,14 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import li.cil.scannable.client.ScanManager;
 import li.cil.scannable.client.shader.ScanPipelines;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 
 import javax.annotation.Nullable;
+import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 
 public enum ScannerRenderer {
     INSTANCE;
@@ -52,22 +53,22 @@ public enum ScannerRenderer {
         currentCenter = pos;
     }
 
-    public static void render(final Matrix4f viewMatrix, final Matrix4f projectionMatrix) {
-        INSTANCE.doRender(viewMatrix, projectionMatrix);
+    public static void render(final CameraRenderState camera) {
+        INSTANCE.doRender(camera);
     }
 
-    private void doRender(final Matrix4f viewMatrix, final Matrix4f projectionMatrix) {
+    private void doRender(final CameraRenderState camera) {
         if (!shouldRender()) {
             return;
         }
 
-        final RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
+        final RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         final GpuTextureView depth = target.getDepthTextureView();
         if (depth == null) {
             return;
         }
 
-        updateUniforms(viewMatrix, projectionMatrix);
+        updateUniforms(camera);
 
         final CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
 
@@ -75,7 +76,7 @@ public enum ScannerRenderer {
         try (RenderPass renderPass = commandEncoder.createRenderPass(
             () -> "Scannable scan effect",
             target.getColorTextureView(),
-            OptionalInt.empty(),
+            Optional.empty(),
             null,
             OptionalDouble.empty())) {
             renderPass.setPipeline(ScanPipelines.SCAN_EFFECT);
@@ -85,7 +86,7 @@ public enum ScannerRenderer {
                 ScanPipelines.SCAN_EFFECT_DEPTH_SAMPLER,
                 depth,
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            renderPass.draw(0, 3);
+            renderPass.draw(3, 1, 0, 0);
         }
     }
 
@@ -94,14 +95,11 @@ public enum ScannerRenderer {
         return currentStart > 0 && adjustedDuration > (int) (System.currentTimeMillis() - currentStart);
     }
 
-    private void updateUniforms(final Matrix4f viewMatrix, final Matrix4f projectionMatrix) {
-        final Matrix4f invertedViewMatrix = new Matrix4f(viewMatrix).invert();
-
-        // Must be the projection used for level rendering; the currently bound
-        // projection is not guaranteed to be that at the point we render from.
-        final Matrix4f invertedProjectionMatrix = new Matrix4f(projectionMatrix).invert();
-
-        final Vec3 cameraPosition = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+    private void updateUniforms(final CameraRenderState camera) {
+        final Matrix4f invertedViewMatrix = new Matrix4f(camera.viewRotationMatrix).invert();
+        final Matrix4f invertedProjectionMatrix = LevelProjection.compute(camera).invert();
+        final Vec3 cameraPosition = camera.pos;
+        final float zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0;
 
         final int adjustedDuration = ScanManager.computeScanGrowthDuration();
         final float radius = ScanManager.computeRadius(currentStart, (float) adjustedDuration);
@@ -110,7 +108,7 @@ public enum ScannerRenderer {
             final Std140Builder builder = Std140Builder.onStack(stack, UNIFORM_SIZE)
                 .putMat4f(invertedViewMatrix)
                 .putMat4f(invertedProjectionMatrix)
-                .putVec4((float) cameraPosition.x, (float) cameraPosition.y, (float) cameraPosition.z, 0)
+                .putVec4((float) cameraPosition.x, (float) cameraPosition.y, (float) cameraPosition.z, zZeroToOne)
                 .putVec4((float) currentCenter.x, (float) currentCenter.y, (float) currentCenter.z, radius);
 
             if (uniformBuffer == null) {

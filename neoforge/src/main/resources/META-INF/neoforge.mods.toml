@@ -8,7 +8,7 @@ modId = "scannable"
 version = "${version}"
 displayName = "Scannable"
 displayURL = "https://github.com/MightyPirates/Scannable"
-logoFile = "logo.png"
+iconFile = "logo.png"
 authors = "Sangar"
 description = '''
 Scan the area for points of interest.

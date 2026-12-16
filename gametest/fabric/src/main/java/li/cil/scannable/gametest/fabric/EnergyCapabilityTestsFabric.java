@@ -6,7 +6,7 @@ import li.cil.scannable.common.item.Items;
 import li.cil.scannable.gametest.TestSupport;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
-import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.SimpleContainer;
@@ -68,7 +68,7 @@ public final class EnergyCapabilityTestsFabric {
 
     private static EnergyStorage slotEnergy(final GameTestHelper helper, final SimpleContainer container) {
         final ContainerItemContext context = ContainerItemContext.ofSingleSlot(
-            InventoryStorage.of(container, null).getSlot(SLOT));
+            ContainerStorage.of(container, null).getSlot(SLOT));
         final EnergyStorage energy = context.find(EnergyStorage.ITEM);
         if (energy == null) {
             throw failure(helper, "no energy storage exposed for a scanner in a container slot");

@@ -45,7 +45,7 @@ public final class ConfigurableEntityScannerModuleItem extends ScannerModuleItem
 
         final List<EntityType<?>> result = new ArrayList<>(ids.size());
         for (final Identifier id : ids) {
-            EntityType.byString(id.toString()).ifPresent(result::add);
+            BuiltInRegistries.ENTITY_TYPE.getOptional(id).ifPresent(result::add);
         }
 
         return result;
@@ -187,7 +187,7 @@ public final class ConfigurableEntityScannerModuleItem extends ScannerModuleItem
             player.getInventory().setChanged();
         } else {
             if (!player.level().isClientSide() && !ConfigurableEntityScannerModuleItem.isLocked(stack)) {
-                player.displayClientMessage(Strings.MESSAGE_NO_FREE_SLOTS, true);
+                player.sendOverlayMessage(Strings.MESSAGE_NO_FREE_SLOTS);
             }
         }
 

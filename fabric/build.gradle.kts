@@ -11,6 +11,7 @@ val devOnlyModNames = provider { devOnlyMods.resolvedConfiguration.resolvedArtif
 
 loom {
     accessWidenerPath.set(project(":common").loom.accessWidenerPath)
+    injectAccessWidener(tasks.named<Jar>("jar"))
 
     runs {
         named("client") { runDirectory.set(file("run/client")) }
@@ -33,25 +34,25 @@ repositories {
     }
 }
 
-configurations.named("modRuntimeOnly") { extendsFrom(devOnlyMods) }
+configurations.named("runtimeOnly") { extendsFrom(devOnlyMods) }
 
 dependencies {
-    modImplementation(libs.fabric.loader)
-    modApi(libs.fabric.api)
-    modApi(libs.fabric.architectury)
+    implementation(libs.fabric.loader)
+    api(libs.fabric.api)
+    api(libs.fabric.architectury)
 
-    // Allows `remapSourcesJar` to resolve `@ExpectPlatform` in the common sources it bundles.
-    compileOnly(libs.architectury.injectables)
-
-    modImplementation(libs.fabric.forgeConfigPort)
-    include(modApi(libs.fabric.energy.get().toString()) {
+    implementation(libs.fabric.forgeConfigPort)
+    include(api(libs.fabric.energy.get().toString()) {
         exclude(group = "net.fabricmc.fabric-api")
     })
 
     // Not used by mod, just for dev convenience.
-    devOnlyMods(libs.jei.fabric)
+    devOnlyMods(libs.jei.fabric) {
+        exclude(group = "net.fabricmc")
+        exclude(group = "net.fabricmc.fabric-api")
+    }
 
-    gameTestRuntime(project(path = ":gametest-fabric", configuration = "namedElements")) { isTransitive = false }
+    gameTestRuntime(project(path = ":gametest-fabric")) { isTransitive = false }
 }
 
 tasks {
@@ -70,10 +71,6 @@ tasks {
         filesMatching("fabric.mod.json") {
             expand(properties)
         }
-    }
-
-    remapJar {
-        injectAccessWidener.set(true)
     }
 }
 

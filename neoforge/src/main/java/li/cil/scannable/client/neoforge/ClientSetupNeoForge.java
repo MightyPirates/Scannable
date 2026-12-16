@@ -11,6 +11,7 @@ import li.cil.scannable.client.renderer.OverlayRenderer;
 import li.cil.scannable.client.renderer.ScannerRenderer;
 import li.cil.scannable.common.container.Containers;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -20,8 +21,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
-import org.joml.Matrix4f;
 
 @EventBusSubscriber(modid = API.MOD_ID, value = Dist.CLIENT)
 public final class ClientSetupNeoForge {
@@ -40,11 +41,10 @@ public final class ClientSetupNeoForge {
 
     @SubscribeEvent
     public static void handleRegisterLayersEvent(final RegisterGuiLayersEvent event) {
-        event.registerAboveAll(Identifier.fromNamespaceAndPath(API.MOD_ID, "scanner_results"), (graphics, deltaTracker) -> {
-            final float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
-            ScanManager.renderGui(partialTick);
-            OverlayRenderer.render(graphics, partialTick);
-        });
+        event.registerBelow(VanillaGuiLayers.CROSSHAIR, Identifier.fromNamespaceAndPath(API.MOD_ID, "scan_results"), (graphics, deltaTracker) ->
+            ScanManager.extractHud(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
+        event.registerAboveAll(Identifier.fromNamespaceAndPath(API.MOD_ID, "scanner_progress"), (graphics, deltaTracker) ->
+            OverlayRenderer.extract(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
     }
 
     public static void handleClientTickEvent(final ClientTickEvent.Post event) {
@@ -52,17 +52,10 @@ public final class ClientSetupNeoForge {
     }
 
     public static void handleRenderLevelEvent(final RenderLevelStageEvent.AfterLevel event) {
-        final Minecraft mc = Minecraft.getInstance();
-
-        final Matrix4f viewMatrix = new Matrix4f(event.getModelViewMatrix());
-        final float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        final Matrix4f projectionMatrix = mc.gameRenderer.getProjectionMatrix(
-            mc.gameRenderer.getFov(mc.gameRenderer.getMainCamera(), partialTick, true));
-
-        ScannerRenderer.render(viewMatrix, projectionMatrix);
-
-        ScanManager.setMatrices(viewMatrix, projectionMatrix);
-        ScanManager.renderLevel(partialTick);
+        final CameraRenderState camera = event.getLevelRenderState().cameraRenderState;
+        final float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        ScannerRenderer.render(camera);
+        ScanManager.renderLevel(camera, partialTick);
     }
 
     private ClientSetupNeoForge() {

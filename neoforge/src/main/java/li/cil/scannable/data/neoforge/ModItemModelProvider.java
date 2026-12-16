@@ -13,6 +13,7 @@ import net.minecraft.client.data.models.model.ModelTemplate;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.Identifier;
@@ -67,11 +68,11 @@ public final class ModItemModelProvider extends ModelProvider {
         itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
     }
 
-    private static Identifier itemTexture(final Item item) {
+    private static Material itemTexture(final Item item) {
         return modTexture("item/" + Objects.requireNonNull(BuiltInRegistries.ITEM.getKey(item)).getPath());
     }
 
-    private static Identifier modTexture(final String path) {
-        return Identifier.fromNamespaceAndPath(API.MOD_ID, path);
+    private static Material modTexture(final String path) {
+        return new Material(Identifier.fromNamespaceAndPath(API.MOD_ID, path));
     }
 }

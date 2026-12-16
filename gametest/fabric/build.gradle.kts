@@ -1,11 +1,11 @@
 dependencies {
-    modImplementation(libs.fabric.loader)
-    modImplementation(libs.fabric.api)
-    modImplementation(libs.fabric.architectury)
+    implementation(libs.fabric.loader)
+    implementation(libs.fabric.api)
+    implementation(libs.fabric.architectury)
 
-    modCompileOnly(libs.fabric.energy.get().toString()) {
+    compileOnly(libs.fabric.energy.get().toString()) {
         exclude(group = "net.fabricmc.fabric-api")
     }
 
-    compileOnly(project(path = ":common", configuration = "namedElements"))
+    compileOnly(project(path = ":common"))
 }

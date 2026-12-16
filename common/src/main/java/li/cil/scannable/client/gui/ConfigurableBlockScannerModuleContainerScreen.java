@@ -7,7 +7,7 @@ import li.cil.scannable.common.container.BlockModuleContainerMenu;
 import li.cil.scannable.common.item.ConfigurableBlockScannerModuleItem;
 import li.cil.scannable.common.network.Network;
 import li.cil.scannable.common.network.message.SetConfiguredModuleItemAtMessage;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -35,8 +35,8 @@ public class ConfigurableBlockScannerModuleContainerScreen extends AbstractConfi
     }
 
     @Override
-    protected void renderConfiguredItem(final GuiGraphics graphics, final Block block, final int x, final int y) {
-        graphics.renderFakeItem(new ItemStack(block.asItem()), x, y);
+    protected void extractConfiguredItem(final GuiGraphicsExtractor graphics, final Block block, final int x, final int y) {
+        graphics.fakeItem(new ItemStack(block.asItem()), x, y);
     }
 
     @Override
