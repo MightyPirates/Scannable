@@ -52,8 +52,8 @@ public class ScannerContainerScreen extends AbstractContainerScreen<ScannerConta
     protected void renderLabels(final GuiGraphics graphics, final int mouseX, final int mouseY) {
         super.renderLabels(graphics, mouseX, mouseY);
 
-        graphics.drawString(font, SCANNER_MODULES_TEXT, 8, 23, 0x404040, false);
-        graphics.drawString(font, SCANNER_MODULES_INACTIVE_TEXT, 8, 49, 0x404040, false);
+        graphics.drawString(font, SCANNER_MODULES_TEXT, 8, 23, 0xFF404040, false);
+        graphics.drawString(font, SCANNER_MODULES_INACTIVE_TEXT, 8, 49, 0xFF404040, false);
     }
 
     @Override

@@ -79,7 +79,7 @@ public abstract class AbstractConfigurableScannerModuleContainerScreen<TContaine
     @Override
     protected void renderLabels(final GuiGraphics graphics, final int mouseX, final int mouseY) {
         super.renderLabels(graphics, mouseX, mouseY);
-        graphics.drawString(font, listCaption, 8, 23, 0x404040, false);
+        graphics.drawString(font, listCaption, 8, 23, 0xFF404040, false);
 
         final ItemStack stack = getHeldItem();
         final List<TItem> items = getConfiguredItems(stack);
